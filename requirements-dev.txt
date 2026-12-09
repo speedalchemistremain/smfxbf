@@ -1,0 +1,18 @@
+# free signals: https://194-242-56-10.sslip.io/m/gh
+# Kristo Intelligence 6 — DEVELOPMENT dependencies
+#
+# Install with:
+#   pip install -r requirements-dev.txt
+#
+# This file exists because `requirements.txt` is what the deploy installs
+# (Dockerfile, DEPLOYMENT.md, DEPLOYMENT_CHECKLIST.md) and it used to carry
+# pytest, so every production image shipped a test runner it never ran.
+#
+# There is no requirements.lock any more - see the note in requirements.txt and
+# HANDOVER 90. This file builds on requirements.txt, and that is the whole
+# dependency story now: one file the deploy installs, one file that adds pytest.
+
+-r requirements.txt
+
+# ── Testing ────────────────────────────────────────────────────────────────
+pytest==9.2.0

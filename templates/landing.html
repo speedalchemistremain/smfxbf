@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kristo Intelligence — API that pays for itself (x402 / USDC on Base)</title>
+<meta name="description" content="DeFi market intelligence API for AI agents. No API keys — the HTTP 402 response IS the checkout. Paid per call, from ${{ '%.3f'|format(cheapest) }}/call (USDC on Base), retry, get data.">
+<link rel="canonical" href="{{ request.base_url }}">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Kristo Intelligence">
+<meta property="og:title" content="Kristo Intelligence — API that pays for itself (x402 / USDC on Base)">
+<meta property="og:description" content="DeFi market intelligence API for AI agents. No API keys — the HTTP 402 response IS the checkout. Paid per call, from ${{ '%.3f'|format(cheapest) }}/call (USDC on Base), retry, get data.">
+<meta property="og:url" content="{{ request.base_url }}">
+<meta property="og:image" content="{{ request.url_root }}static/og/kristo-og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Kristo Intelligence — API that pays for itself (x402 / USDC on Base)">
+<meta name="twitter:description" content="DeFi market intelligence API for AI agents. No API keys — the HTTP 402 response IS the checkout.">
+<meta name="twitter:image" content="{{ request.url_root }}static/og/kristo-og.png">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebAPI",
+  "name": "Kristo Intelligence API",
+  "description": "DeFi market intelligence API for AI agents, paid per call over the x402 protocol with USDC on Base.",
+  "url": "{{ request.base_url }}",
+  "documentation": "{{ request.url_root }}openapi.json",
+  "termsOfService": "{{ request.url_root }}llms.txt",
+  "provider": {
+    "@type": "Organization",
+    "name": "Kristo Intelligence",
+    "url": "{{ request.url_root }}"
+  },
+  "offers": {
+    "@type": "Offer",
+    "priceCurrency": "USDC",
+    "description": "Paid per API call through the x402 protocol on Base; each route states its exact amount in its HTTP 402 challenge."
+  }
+}
+</script>
+<style>
+  :root { --bg:#0b0f1a; --panel:#111726; --line:#1e2a44; --txt:#dbe4ff;
+          --green:#4ade80; --amber:#fbbf24; --blue:#60a5fa; --muted:#8294b8; }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { background:var(--bg); color:var(--txt);
+         font-family:'SF Mono',ui-monospace,Menlo,Consolas,monospace;
+         display:flex; justify-content:center; padding:48px 20px; }
+  .wrap { max-width:860px; width:100%; }
+  h1 { font-size:26px; text-align:center; margin-bottom:8px; }
+  h1 .accent { color:var(--blue); }
+  .sub { text-align:center; color:var(--muted); font-size:14px; margin-bottom:32px; }
+  .sub b { color:var(--txt); }
+  .terminal { background:var(--panel); border:1px solid var(--line);
+              border-radius:10px; overflow:hidden; box-shadow:0 10px 40px rgba(0,0,0,.5); }
+  .term-bar { display:flex; align-items:center; gap:8px; padding:10px 14px;
+              border-bottom:1px solid var(--line); background:#0d1322; }
+  .dot { width:11px; height:11px; border-radius:50%; }
+  .r{background:#ef6b6b}.y{background:#f5c451}.g{background:#57c785}
+  .term-title { margin-left:auto; color:var(--muted); font-size:12px; }
+  .term-body { padding:18px 16px; font-size:13.5px; line-height:1.75; min-height:330px; }
+  .p { color:var(--muted); } .cmd { color:var(--txt); }
+  .ok { color:var(--green); } .warn { color:var(--amber); }
+  .dim { opacity:.55; }
+  @keyframes blink { 50% { opacity:0; } }
+  .grid { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin:28px 0; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:10px;
+          padding:16px; text-align:center; }
+  .card .big { font-size:20px; font-weight:bold; margin-bottom:4px; }
+  .card .lbl { color:var(--muted); font-size:12px; }
+  .cta-row { display:flex; gap:12px; justify-content:center; flex-wrap:wrap; margin:26px 0; }
+  .btn { display:inline-block; padding:12px 22px; border-radius:8px; font-size:14px;
+         text-decoration:none; border:1px solid var(--line); color:var(--txt);
+         transition:.15s; }
+  .btn:hover { border-color:var(--blue); }
+  .btn.primary { background:var(--blue); color:#08101f; border-color:var(--blue); font-weight:bold; }
+  .try { margin-top:28px; text-align:center; }
+  .try code { background:var(--panel); border:1px solid var(--line); padding:10px 14px;
+              border-radius:8px; display:inline-block; font-size:13px; color:var(--green); }
+  .foot { margin-top:30px; text-align:center; color:var(--muted); font-size:12px; line-height:2; }
+  .foot a { color:var(--blue); text-decoration:none; }
+  @media(max-width:640px){ .grid{grid-template-columns:1fr;} h1{font-size:20px;} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1> Kristo Intelligence — <span class="accent">the API that pays for itself</span></h1>
+  <p class="sub">DeFi market intelligence for AI agents. <b>No API keys. No signup.</b><br>
+     The HTTP <b>402</b> response IS the checkout — USDC on Base.</p>
+
+  <div class="terminal">
+    <div class="term-bar">
+      <span class="dot r"></span><span class="dot y"></span><span class="dot g"></span>
+      <span class="term-title">agent@base:~</span>
+    </div>
+    <div class="term-body" id="term"></div>
+  </div>
+
+  <div class="grid">
+    <div class="card"><div class="big" style="color:var(--green)">${{ '%.3f'|format(cheapest) }}</div><div class="lbl">from — per call, USDC on Base (see all six below)</div></div>
+    <div class="card"><div class="big" style="color:var(--blue)">~2s</div><div class="lbl">signed settlement (Base L2)</div></div>
+    <div class="card"><div class="big" style="color:var(--amber)">{% if free_tier_limit %}{{ free_tier_limit }}{% else %}0{% endif %}</div><div class="lbl">{% if free_tier_limit %}free call per client{% else %}free calls — every unpaid call is a 402{% endif %}</div></div>
+  </div>
+
+  <div class="try">
+    <p class="p" style="margin-bottom:10px">All {{ routes|length }} paid routes and their exact price (the 402 challenge always states the same amount):</p>
+    <table style="width:100%;border-collapse:collapse;font-size:13px">
+      {% for route in routes %}
+      <tr>
+        <td style="padding:3px 8px 3px 0"><code>{{ route.endpoint }}</code></td>
+        <td style="padding:3px 8px;color:var(--muted)">{{ route.name }}</td>
+        <td style="padding:3px 0;text-align:right;color:var(--green)">${{ '%.3f'|format(route.price_usdc) }}</td>
+      </tr>
+      {% endfor %}
+    </table>
+  </div>
+
+  <div class="cta-row">
+    <a class="btn primary" href="/dashboard">Open live dashboard →</a>
+    <a class="btn" href="/pricing">Pricing</a>
+    <a class="btn" href="/validation">Live proof</a>
+    <a class="btn" href="/llms.txt">llms.txt</a>
+    <a class="btn" href="/openapi.json">OpenAPI</a>
+    <a class="btn" href="/.well-known/x402.json">x402.json</a>
+    <a class="btn" href="/agents.json">agents.json</a>
+  </div>
+
+  <div class="try">
+    <p class="p" style="margin-bottom:10px">Test it right now — copy, paste, no login:</p>
+    <code>curl https://kristo-intelligence-api.onrender.com{{ cheapest_route.endpoint }}</code>
+  </div>
+
+  <p class="foot">
+    npm install <a href="https://www.npmjs.com/package/kristo-x402-client" target="_blank" rel="noopener">kristo-x402-client</a>
+    (auto-pays 402s for your agent, fast rail first) — Telegram <a href="https://t.me/kristointelbot" target="_blank" rel="noopener">@kristointelbot</a><br>
+    Discovery: <a href="/.well-known/x402.json">x402.json</a> ·
+    <a href="/openapi.json">OpenAPI</a> · <a href="/llms.txt">llms.txt</a> ·
+    <a href="/mcp.json">MCP</a> · <a href="/agents.json">agents.json</a> — MIT licensed<br>
+    <a href="/pricing">Pricing &amp; both payment rails</a> ·
+    <a href="/validation">Live proof &amp; on-chain history</a> ·
+    <a href="/terms">Terms</a> · <a href="/launch">Human products (card)</a>
+  </p>
+
+  {# Third-party, machine-checked trust mark. Lumière PayCheck makes real test
+     payments and grades on delivery; ours is grade A ("proceed", 100/100).
+     The badge is scoped to ONE endpoint on purpose: the badge for the bare
+     domain returns "unrated", so pointing at it would advertise less than
+     nothing. Hosted by them and self-updating — we never cache a stale grade. #}
+  <p class="foot" style="margin-top:10px">
+    <a href="https://lumierepaycheck.org/e?url=https%3A%2F%2Fkristo-intelligence-api.onrender.com%2Fapi%2Fv1%2Fverify-seller"
+       target="_blank" rel="noopener">
+      <img src="https://lumierepaycheck.org/badge?url=https%3A%2F%2Fkristo-intelligence-api.onrender.com%2Fapi%2Fv1%2Fverify-seller"
+           alt="Lumière PayCheck grade A — paid-tested and reliable" height="20" loading="lazy">
+    </a>
+    {# Second independent check, from a different operator: x402 Doctor's daily
+       scan of the CDP Bazaar. It states the honest count, not a headline — ours
+       is "payable 3/3 days", i.e. 3 days of record, 3 payable. It rises on its
+       own as the scan accumulates days, so no edit is needed. #}
+    <a href="https://x402-doctor.fizzl.eu/trust?url=https%3A%2F%2Fkristo-intelligence-api.onrender.com%2Fapi%2Fv1%2Fverify-seller"
+       target="_blank" rel="noopener">
+      <img src="https://x402-doctor.fizzl.eu/badge.svg?url=https%3A%2F%2Fkristo-intelligence-api.onrender.com%2Fapi%2Fv1%2Fverify-seller"
+           alt="x402 Doctor: payable 3/3 days" height="20" loading="lazy">
+    </a>
+    {# THE SERVERDEX BADGE IS HERE AND NOT ONLY IN THE README, and the reason is
+       mechanical: their claim route is "prove it's yours — GitHub, or a link from
+       kristo-intelligence-api.onrender.com", so a link in a GitHub README does not
+       prove control of the domain. The first attempt (README, 10.12) left the page
+       still saying "Is this your server?"; a link served FROM the domain is the
+       second route, and this is the domain serving it. The link target is our own
+       page there, so the link says what it is. #}
+    <a href="https://serverdex.io/server/io-github-hristovdimitri2-hub-kristo-intelligence"
+       target="_blank" rel="noopener">
+      <img src="https://serverdex.io/brand/badge.svg"
+           alt="Listed on Serverdex" height="20" loading="lazy">
+    </a>
+  </p>
+</div>
+
+<script>
+// Animated terminal: the exact x402 handshake an autonomous agent performs.
+// This used to demo the legacy rail only, and captioned it "pays on Base (~2s)" —
+// but that rail waits 12 confirmations, about 2.5 seconds. The short path is the
+// signed one (EIP-3009), so that is what the animation shows now, with the
+// smart-wallet rail named at the end and its real latency stated.
+const SCRIPT = [
+  {t:800,  cls:'p',     html:'<span class="dim"># 1. Agent calls the API — no key, no auth</span>'},
+  {t:400,  cls:'cmd',   html:'$ curl https://kristo-intelligence-api.onrender.com{{ cheapest_route.endpoint }}'},
+  {t:900,  cls:'warn',  html:'HTTP/1.1 <b>402 Payment Required</b>'},
+  {t:300,  cls:'ok',    html:'{ "accepts": [{ "amount": "{{ (cheapest * 1000000)|int }}", "asset": "0x833589fC...",<br>&nbsp;&nbsp;"payTo": "{{ receiver[:10] }}...", "network": "eip155:8453" }] }'},
+  {t:1100, cls:'p',     html:'<span class="dim"># 2. Agent signs an EIP-3009 transferWithAuthorization — offline, no gas</span>'},
+  {t:400,  cls:'cmd',   html:'$ sign {{ '%.3f'|format(cheapest) }} USDC → {{ receiver[:10] }}... (Base mainnet) <span class="dim">sig 0x… ✓</span>'},
+  {t:1000, cls:'p',     html:'<span class="dim"># 3. Retry with the signed payload — the facilitator settles it, nothing waits on a block</span>'},
+  {t:400,  cls:'cmd',   html:'$ curl -H "PAYMENT-SIGNATURE: ..." {{ cheapest_route.endpoint }}'},
+  {t:900,  cls:'ok',    html:'HTTP/1.1 <b>200 OK</b> — market intelligence delivered <span class="dim">✓</span>'},
+  {t:900,  cls:'p',     html:'<span class="dim"># a plain USDC transfer + X-Payment-Proof works too — it waits ~2.5s for 12 confirmations</span>'},
+];
+const term = document.getElementById('term');
+let i = 0;
+function step() {
+  if (i >= SCRIPT.length) { setTimeout(restart, 6000); return; }
+  const s = SCRIPT[i++];
+  const div = document.createElement('div');
+  div.className = s.cls;
+  div.innerHTML = s.html;
+  term.appendChild(div);
+  setTimeout(step, s.t);
+}
+function restart() { term.innerHTML = ''; i = 0; step(); }
+step();
+</script>
+</body>
+</html>

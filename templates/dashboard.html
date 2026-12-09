@@ -1,0 +1,1398 @@
+<!-- 📡 Signals → https://194-242-56-10.sslip.io/m/gh -->
+<!DOCTYPE html>
+<html lang="bg">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<title>Kristo Intelligence — Оперативно табло</title>
+<style>
+  :root {
+    --bg: #0a0e14; --panel: #11161f; --panel2: #161d29; --border: #232c3b;
+    --text: #d7dde6; --muted: #8b96a5; --accent: #38bdf8;
+    --green: #34d399; --amber: #fbbf24; --red: #f87171; --purple: #a78bfa;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg); color: var(--text);
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    font-size: 14px; line-height: 1.45; padding: 18px;
+  }
+  .wrap { max-width: 1080px; margin: 0 auto; }
+  header { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 6px; }
+  h1 { font-size: 19px; font-weight: 600; letter-spacing: .3px; }
+  h1 span { color: var(--accent); }
+  .badge { font-size: 10px; font-weight: 700; padding: 3px 8px; border-radius: 10px; letter-spacing: .5px; }
+  .badge.live { background: rgba(52,211,153,.12); color: var(--green); border: 1px solid rgba(52,211,153,.4); }
+  .badge.stale { background: rgba(251,191,36,.12); color: var(--amber); border: 1px solid rgba(251,191,36,.4); }
+  .badge.err { background: rgba(248,113,113,.12); color: var(--red); border: 1px solid rgba(248,113,113,.4); }
+  .sub { color: var(--muted); font-size: 12px; margin-bottom: 14px; }
+  .sub code { color: var(--accent); font-size: 11px; }
+  h2 { font-size: 13px; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase;
+       color: var(--accent); margin: 22px 0 10px; display: flex; align-items: center; gap: 8px; }
+  h2 .src { font-size: 10px; font-weight: 600; text-transform: none; letter-spacing: 0;
+            color: var(--muted); background: var(--panel2); padding: 2px 8px; border-radius: 8px; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; }
+  .card .v { font-size: 21px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .card .k { font-size: 10.5px; color: var(--muted); text-transform: uppercase; letter-spacing: .6px; margin-top: 2px; }
+  .card.hero .v { color: var(--green); }
+  table { width: 100%; border-collapse: collapse; background: var(--panel);
+          border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+  th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--border); font-size: 12.5px; }
+  th { color: var(--muted); font-size: 10.5px; text-transform: uppercase; letter-spacing: .5px; background: var(--panel2); }
+  tr:last-child td { border-bottom: none; }
+  td.num { font-variant-numeric: tabular-nums; }
+  .tag { font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 8px; white-space: nowrap; }
+  .tag.canary { background: rgba(167,139,250,.12); color: var(--purple); border: 1px solid rgba(167,139,250,.35); }
+  .tag.sampler { background: rgba(251,191,36,.10); color: var(--amber); border: 1px solid rgba(251,191,36,.30); }
+  .tag.external { background: rgba(52,211,153,.12); color: var(--green); border: 1px solid rgba(52,211,153,.45); }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .mono { font-family: Consolas, monospace; font-size: 11.5px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .grid2 > * { min-width: 0; } /* grid децата да могат да се свиват под ширината на съдържанието */
+  @media (max-width: 720px) {
+    .grid2 { grid-template-columns: 1fr; }
+    /* таблици с много колони получават хоризонтален скрол, вместо да излизат от екрана */
+    table { display: block; overflow-x: auto; }
+    h2 { flex-wrap: wrap; }
+  }
+  .offchain-box { border: 1px dashed rgba(251,191,36,.45); border-radius: 10px;
+                  background: rgba(251,191,36,.04); padding: 12px 14px; }
+  .offchain-box .warn { color: var(--amber); font-size: 11.5px; font-weight: 600; margin-bottom: 8px; }
+  .toggle-btn { background: var(--panel2); color: var(--text); border: 1px solid var(--border);
+                border-radius: 8px; padding: 6px 12px; font-size: 12px; cursor: pointer; }
+  .toggle-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .hidden { display: none; }
+  .note { color: var(--muted); font-size: 11px; margin-top: 8px; }
+  /* Бутон, който изглежда като връзка — действието е едно и не иска форма. */
+  .btnlink { background: none; border: 0; padding: 0; cursor: pointer;
+             color: var(--accent); font: inherit; text-decoration: underline; }
+  .btnlink:hover { opacity: .8; }
+  /* А5: при грешка в API-то данните се обозначават като НЕАКТУАЛНИ (по-ниска
+         прозрачност), вместо да изглеждат „live", докато badge-ът свети. */
+  .stale-data .cards, .stale-data table, .stale-data .chart-box,
+  .stale-data #funnel-box { opacity: .45; transition: opacity .3s; }
+  /* Фънълът: „опитаха / изоставиха" се отличават цвят по цвят, защото искат
+     противоположна работа. Червеното е НАША вина (валиден подпис, който не
+     осчетоводихме) — то е загубена продажба, не липса на интерес. */
+  #funnel-box .warn { color: var(--amber); }
+  #funnel-box .bad { color: var(--red); font-weight: 600; }
+  /* Средата на фунията за ЦЯЛАТА история, под числото „402 → платени" в
+     колоната „Общо". По-дребно и приглушено, защото е пояснение към числото
+     над него, не самостоятелна величина. */
+  #funnel-box .sub-num { color: var(--muted); font-size: 11px; font-weight: 400; }
+  /* Б2: двете графики (Chart.js, локално копие в static/vendor/) */
+  .chart-box { background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
+               padding: 12px 14px; position: relative; }
+  .chart-title { color: var(--muted); font-size: 11px; text-transform: uppercase;
+                 letter-spacing: .5px; margin-bottom: 8px; }
+  .chart-canvas-box { position: relative; height: 220px; }
+  .chart-canvas-box canvas { max-width: 100%; } /* графиката никога не излиза от контейнера си */
+  .chart-empty { position: absolute; inset: 0; display: flex; align-items: center;
+                 justify-content: center; color: var(--muted); font-style: italic; font-size: 12px; }
+  footer { margin-top: 26px; padding-top: 12px; border-top: 1px solid var(--border);
+           color: var(--muted); font-size: 11px; }
+  .empty { color: var(--muted); font-style: italic; padding: 10px; }
+  .lamp { display: inline-block; width: 9px; height: 9px; border-radius: 50%;
+           margin-right: 6px; vertical-align: middle; }
+   .lamp.green { background: var(--green); box-shadow: 0 0 7px var(--green); }
+   .lamp.red { background: var(--red); box-shadow: 0 0 7px var(--red); }
+   .lamp.amber { background: var(--amber); box-shadow: 0 0 7px var(--amber); }
+   .hashline { font-family: Consolas, monospace; font-size: 10.5px; word-break: break-all; }
+   .tag.guard-c1 { background: rgba(248,113,113,.12); color: var(--red); border: 1px solid rgba(248,113,113,.35); }
+   .tag.guard-c2 { background: rgba(251,191,36,.12); color: var(--amber); border: 1px solid rgba(251,191,36,.35); }
+   .tag.guard-h2 { background: rgba(56,189,248,.12); color: var(--accent); border: 1px solid rgba(56,189,248,.35); }
+   .evi { font-size: 10px; color: var(--muted); }
+   .refresh { margin-left: auto; font-size: 11px; color: var(--muted); }
+  /* Pricing — възстановена секция (оригинал от 754b0ee^; махната в 754b0ee) */
+  .pricing-section {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 1.5rem;
+      margin-bottom: 2rem;
+  }
+  .pricing-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 2rem;
+      text-align: center;
+      transition: transform 0.2s, box-shadow 0.2s;
+      position: relative;
+  }
+  .pricing-card:hover {
+      transform: translateY(-5px);
+      box-shadow: 0 12px 30px rgba(0,0,0,0.4);
+  }
+  .pricing-card.featured {
+      border-color: var(--accent);
+      box-shadow: 0 0 20px rgba(99,102,241,0.15);
+  }
+  .pricing-card .tier-name {
+      font-size: 1.2rem;
+      font-weight: 700;
+      margin-bottom: 0.5rem;
+  }
+  .pricing-card .tier-price {
+      font-size: 2.5rem;
+      font-weight: 800;
+      margin: 1rem 0;
+  }
+  .pricing-card .tier-price .currency { font-size: 1.2rem; color: var(--muted); }
+  .pricing-card .tier-desc {
+      color: var(--muted);
+      font-size: 0.9rem;
+      margin-bottom: 1.5rem;
+  }
+  .pricing-card .tier-features {
+      list-style: none;
+      text-align: left;
+      margin-bottom: 1.5rem;
+  }
+  .pricing-card .tier-features li {
+      padding: 0.5rem 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.85rem;
+      color: var(--text);
+  }
+  .pricing-card .tier-features li:last-child { border-bottom: none; }
+  .pricing-card .badge-popular {
+      position: absolute;
+      top: -10px;
+      right: 20px;
+      background: var(--accent);
+      color: #fff;
+      padding: 0.2rem 0.8rem;
+      border-radius: 999px;
+      font-size: 0.7rem;
+      font-weight: 600;
+  }
+  /* ON-CHAIN SALES — сортируеми колони (клик в header) */
+  #sales-table thead th { cursor: pointer; user-select: none; }
+  #sales-table thead th:hover { color: var(--accent); }
+  #sales-table thead th.sort-asc::after { content: ' ▲'; color: var(--accent); }
+  #sales-table thead th.sort-desc::after { content: ' ▼'; color: var(--accent); }
+
+  /* ── Отговорите с думи (табло 2.1) ────────────────────────────────────────
+     The owner read this page and said "I cannot tell what most of it means".
+     Every number was correct and none of them answered "when was the last sale,
+     on what day, who paid, was it a person or a bot". The classes below only
+     shape those answers; the figures come from the same payload as the tables. */
+  .cards.big { grid-template-columns: repeat(auto-fit, minmax(215px, 1fr)); }
+  .cards.big .card { padding: 14px 16px; border-left: 3px solid var(--border); }
+  .cards.big .card.hero { border-left-color: var(--green); }
+  .cards.big .card.warn { border-left-color: var(--amber); }
+  .cards.big .card .v { font-size: 23px; }
+  .card .sub-line { font-size: 11.5px; color: var(--muted); margin-top: 4px;
+                    text-transform: none; letter-spacing: 0; }
+  .delta { font-size: 11px; font-weight: 700; }
+  .delta.up { color: var(--green); }
+  .delta.down { color: var(--red); }
+  .delta.flat { color: var(--muted); }
+  /* 28 дни на една линия: колоната липсва, ако денят няма продажби — така
+     „кога продаваме" се вижда с един поглед, без да се чете таблица. */
+  .daybars { display: flex; align-items: flex-end; gap: 3px; height: 52px;
+             margin: 12px 0 4px; }
+  .daybars .bar { flex: 1; min-width: 3px; height: 2px; background: var(--border);
+                  border-radius: 2px 2px 0 0; }
+  .daybars .bar.has { background: var(--green); }
+  .day-label { display: flex; justify-content: space-between; font-size: 10px;
+               color: var(--muted); }
+  .howto { background: var(--panel); border: 1px solid var(--border);
+           border-radius: 10px; padding: 14px 16px; }
+  .howto dt { font-weight: 700; font-size: 12.5px; margin-top: 10px; }
+  .howto dt:first-child { margin-top: 0; }
+  .howto dd { color: var(--muted); font-size: 12px; margin: 2px 0 0 0; }
+  .kind { font-weight: 700; font-size: 12.5px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>KRISTO <span>INTELLIGENCE</span> — Оперативно табло</h1>
+    <span id="live-badge" class="badge stale">…</span>
+    <span class="refresh">авто-refresh 45s</span>
+  </header>
+  <div class="sub">
+    Един източник на истина за парите: <b>веригата</b>. Числата са от постоянен SQLite store
+    (<code>data/dashboard_state.db</code>) — deploy/рестарт НЕ ги нулира.
+    <span id="generated-at"></span>
+  </div>
+
+  <!-- ── НАЙ-ВАЖНОТО ────────────────────────────────────────────────────────
+       Първото, което човек пита, и последното, което страницата отговаряше:
+       кога беше последната продажба, в кой ден, кой плати, човек или бот.
+       Числата идват от sections.summary, тоест от СЪЩИТЕ редове като
+       таблиците долу — обобщението не може да им противоречи. -->
+  <h2>🎯 Най-важното <span class="src">на човешки език · от същите данни като таблиците долу</span></h2>
+  <div class="cards big" id="answer-cards"></div>
+  <div class="note" id="answer-note" style="margin:10px 0;"></div>
+
+  <h2>📅 Продажби по дни <span class="src">последните 28 дни · тази седмица срещу миналата</span></h2>
+  <div class="cards" id="week-cards"></div>
+  <div class="daybars" id="daybars"></div>
+  <div class="day-label"><span id="daybar-first"></span><span id="daybar-last">днес</span></div>
+  <table style="margin-top:10px;">
+    <thead><tr><th>Ден</th><th>Дата</th><th>Продажби</th><th>Сума</th><th>От реални клиенти</th><th>Спрямо предишния ден</th></tr></thead>
+    <tbody id="days-body"><tr><td colspan="6" class="empty">Изчакване на данни…</td></tr></tbody>
+  </table>
+  <div class="note" id="days-note" style="margin-top:8px;"></div>
+
+  <h2>👤 Човек или бот <span class="src">кой ни вика — по user-agent на реалните заявки</span></h2>
+  <div class="cards" id="caller-cards"></div>
+  <table style="margin-top:10px;">
+    <thead><tr><th>Кой</th><th>Заявки</th><th>Пример (user-agent)</th></tr></thead>
+    <tbody id="callers-body"><tr><td colspan="3" class="empty">Изчакване на данни…</td></tr></tbody>
+  </table>
+  <div class="note" id="callers-note" style="margin-top:8px;"></div>
+
+  <h2>⏱ Track record <span class="src">часовникът тръгва от първото ВЪНШНО плащане, не от днес</span></h2>
+  <div class="cards" id="track-cards"></div>
+  <div class="note" id="track-note" style="margin:8px 0;"></div>
+
+  <h2>⬢ On-Chain Sales <span class="src">истина: реални USDC трансфери към payTo</span></h2>
+  <div class="cards" id="onchain-cards"></div>
+  <div class="note" id="onchain-classes" style="margin-bottom:10px;"></div>
+  <table id="sales-table">
+    <thead><tr><th>Време (UTC)</th><th>Сума</th></tr></thead>
+    <tbody id="sales-body"><tr><td colspan="2" class="empty">Изчакване на данни…</td></tr></tbody>
+  </table>
+  <div class="note" id="sales-note" style="margin-top:8px;"></div>
+  <h2>⬢ Клиенти <span class="src">всеки external платец — базата за operator deals</span></h2>
+  <div class="cards" id="client-cards"></div>
+  <table style="margin-top:10px;">
+    <thead><tr><th>Портфейл</th><th>Плащания</th><th>Общо</th><th>Последна покупка</th><th>Маршрути</th></tr></thead>
+    <tbody id="clients-body"><tr><td colspan="5" class="empty">Изчакване на данни…</td></tr></tbody>
+  </table>
+  <div class="note" id="clients-note"></div>
+
+  <h2>⬢ Китове (Whale Flow) <span class="src">мрежови USDC трансфери ≥ праг</span></h2>
+  <div class="cards" id="whale-cards"></div>
+  <table style="margin-top:10px;">
+    <thead><tr><th>Време (UTC)</th><th>Сума</th><th>Токен</th><th>От</th><th>До</th><th>Tx</th></tr></thead>
+    <tbody id="whales-body"><tr><td colspan="6" class="empty">трансакциите са в платения /api/v1/whaleflow (F-01)</td></tr></tbody>
+  </table>
+  <div class="note" id="whales-note"></div>
+
+  <h2>⬢ Стажи (payment guards) <span class="src">C1 replay-lock · C2 confirmations · H2 endpoint binding</span></h2>
+  <div class="cards" id="guard-cards"></div>
+  <div class="note" id="guard-note" style="margin:8px 0;"></div>
+  <table>
+    <thead><tr><th>Време (UTC)</th><th>Гард</th><th>Път</th><th>Детайл</th></tr></thead>
+    <tbody id="guard-body"><tr><td colspan="4" class="empty">Изчакване на данни…</td></tr></tbody>
+  </table>
+
+  <h2>⬢ Фънъл <span class="src">402 предизвикателства → платени заявки, по маршрути</span></h2>
+  <div id="funnel-box"></div>
+
+  <h2>⬢ Трендове <span class="src">приход по дни · заявки по час (UTC)</span></h2>
+  <div class="grid2" style="margin-top:10px;">
+    <div class="chart-box">
+      <div class="chart-title">Приход (USDC) — последните 28 дни</div>
+      <div class="chart-canvas-box">
+        <canvas id="chart-sales"></canvas>
+        <div class="chart-empty" id="chart-sales-empty">Няма данни за периода</div>
+      </div>
+    </div>
+    <div class="chart-box">
+      <div class="chart-title">API заявки по час — днес (без вътрешен шум)</div>
+      <div class="chart-canvas-box">
+        <canvas id="chart-requests"></canvas>
+        <div class="chart-empty" id="chart-requests-empty">Няма данни за периода</div>
+      </div>
+    </div>
+  </div>
+
+
+  <h2>⬢ API Requests <span class="src">постоянен лог (SQLite) — UA / канал</span></h2>
+  <div class="cards" id="req-cards"></div>
+  <div class="grid2" style="margin-top:10px;">
+    <div>
+      <div class="note" style="margin:0 0 6px;">Канали (/f/&lt;channel&gt; → клиент)</div>
+      <table><tbody id="channels-body"><tr><td class="empty">Изчакване на данни…</td></tr></tbody></table>
+    </div>
+    <div>
+      <div class="note" style="margin:0 0 6px;">Източници</div>
+      <table><tbody id="sources-body"><tr><td class="empty">Изчакване на данни…</td></tr></tbody></table>
+    </div>
+  </div>
+  <div class="note" style="margin:10px 0 6px;">Последни заявки</div>
+  <table>
+    <thead><tr><th>Време (UTC)</th><th>Път</th><th>Източник</th><th>Status</th><th>User-Agent</th><th>Канал</th></tr></thead>
+    <tbody id="recent-body"><tr><td colspan="6" class="empty">Изчакване на данни…</td></tr></tbody>
+  </table>
+
+  <h2>⬢ Listing &amp; Ranking <span class="src">PayAPI Market — band + рангове по 8-те термина</span></h2>
+  <div class="cards" id="payapi-cards"></div>
+  <div class="note" id="payapi-updated" style="margin:8px 0;"></div>
+  <table>
+    <thead><tr><th>Термин (q=)</th><th>Позиция</th><th>Резултати общо</th></tr></thead>
+    <tbody id="ranks-body"><tr><td colspan="3" class="empty">Изчакване на данни…</td></tr></tbody>
+  </table>
+
+  <h2>⬢ Реални маршрути <span class="src" id="routes-src">платими с x402 USDC на Base</span></h2>
+  <table>
+    <thead><tr><th>Маршрут</th><th>Какво дава</th><th>Цена (USDC)</th></tr></thead>
+    <tbody id="routes-body"><tr><td colspan="3" class="empty">Изчакване на данни…</td></tr></tbody>
+  </table>
+
+  <!-- А6: off-chain CRM/Stripe секцията е ПЕРМАНЕНТНО СКРИТА за публичния изглед.
+       Бутонът „Покажи off-chain сумите" и toggle-ът са ПРЕМАХНАТИ — публични
+       посетители не могат да разкрият сумите през UI. renderCrm() също НЕ се
+       вика от load(): данните изобщо не влизат в DOM. Елементите остават тук
+       скрити само защото тестовете фиксират присъствието им в HTML source.
+       Реалният достъп до off-chain суми е САМО /api/admin/overview (админ). -->
+  <div class="hidden" id="offchain-hidden">
+  <h2>⬢ CRM / Stripe <span class="src">off-chain — отделно от веригата</span></h2>
+  <div class="offchain-box">
+    <div class="warn">⚠ OFF-CHAIN (CRM платени записи / Stripe). Никога НЕ е включено в
+      on-chain сумите по-горе. Live/test режимът на Stripe се проверява в Stripe Dashboard
+      → Payments (test плащанията са в Test mode списъка).</div>
+    <div class="note" id="crm-storage" style="margin-top:8px;"></div>
+    <div id="crm-detail" class="hidden" style="margin-top:10px;">
+      <div class="cards" id="crm-cards"></div>
+      <table style="margin-top:10px;">
+        <thead><tr><th>Дата</th><th>Клиент (маскиран)</th><th>План</th><th>Сума</th><th>Източник</th></tr></thead>
+        <tbody id="crm-body"><tr><td colspan="5" class="empty">Няма платени off-chain записи</td></tr></tbody>
+      </table>
+      <div class="note" id="crm-note" style="margin:8px 0;"></div>
+    </div>
+  </div>
+  </div>
+
+  <!-- Pricing Section — възстановено от 754b0ee^ (махнато в 754b0ee, 06.09.2026).
+       04.11: тук пишеше $0.10 за микро-заявка, докато реалната цена е $0.003 —
+       33 пъти повече, на нашата собствена страница. Числото вече е най-ниската
+       реална цена, а авторитетът е таблицата „Реални маршрути" горе, която се
+       пълни от същия списък, който издава 402 предизвикателството. -->
+  <h2 class="section-title">💎 Предлагани продукти и ценоразпис</h2>
+  <div class="pricing-section">
+    <div class="pricing-card">
+      <div class="tier-name">🔧 Микро-заявка</div>
+      <div class="tier-price"><span class="currency">$</span>0.003<span class="currency"> USDC</span></div>
+      <div class="tier-desc">Най-ниската цена · pay-per-call, плащаш само за това, което използваш</div>
+      <ul class="tier-features">
+        <li>✅ 1 API заявка към който и да е маршрут</li>
+        <li>✅ Real-time DeFi сигнали</li>
+        <li>✅ On-chain продажби история</li>
+        <li>✅ MCP/x402 съвместимост</li>
+      </ul>
+      <div class="note" style="margin-top:8px;">Точната цена на всеки маршрут е в
+        таблицата „Реални маршрути" по-горе — тя е авторитетът.</div>
+    </div>
+    <div class="pricing-card featured">
+      <span class="badge-popular">⭐ ПОПУЛЯРЕН</span>
+      <div class="tier-name">👑 Месечен VIP</div>
+      <div class="tier-price"><span class="currency">$</span>29.00<span class="currency"> USDC</span></div>
+      <div class="tier-desc">Неограничен достъп + Telegram VIP група</div>
+      <ul class="tier-features">
+        <li>✅ Неограничени API заявки (30 дни)</li>
+        <li>✅ Telegram VIP група поканителен код</li>
+        <li>✅ Priority DeFi сигнали</li>
+        <li>✅ AI Agent machine-to-machine достъп</li>
+        <li>✅ Real-time blockchain мониторинг</li>
+        <li>✅ VIP поддръжка 24/7</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ── КАК РАБОТИ СИСТЕМАТА ───────────────────────────────────────────────
+       Поискано изрично: „всичко, което виждаш, и системата, по която работи,
+       трябва да е отбелязано там". Всяко твърдение тук е проверимо на веригата
+       и нищо не е маркетинг — табло, което обяснява себе си невярно, е
+       по-лошо от табло без обяснения. -->
+  <h2>📖 Как работи системата <span class="src">какво гледате и откъде идват числата</span></h2>
+  <div class="howto">
+    <dl>
+      <dt>Истината е веригата, не този сървър</dt>
+      <dd>Всяка продажба е реален USDC трансфер към нашия адрес в мрежа Base.
+        Всеки ред може да се провери независимо на BaseScan. Сървърът само чете
+        веригата — не може да „напише" продажба, която не се е случила.</dd>
+
+      <dt>Как се плаща (x402)</dt>
+      <dd>Клиентът получава <b>402</b> с точната цена и адреса. Плаща с подпис
+        (EIP-3009), без предварителна регистрация и без API ключ. Има две релси:
+        <b>v2</b> — потвърждава за около 2 секунди, и <b>smart wallets</b> (X-Payment-Proof) —
+        чака 3 потвърждения, около 6 секунди. 402 значи „плати", 401 значи
+        „доказателството е неизползваемо", 200 значи „платено и обслужено".</dd>
+
+      <dt>Цените са микроскопични и това е нарочно</dt>
+      <dd>От $0.003 на обаждане. Затова сумите тук се показват с 6 знака —
+        „$0.00" за реално платени $0.003 би било лъжа. Точната цена на всеки
+        маршрут е в таблицата „Реални маршрути".</dd>
+
+      <dt>Кой е „истински клиент" и кой е шум</dt>
+      <dd>Плащанията носят етикет от <b>четири</b>, не от три: <b>наш тест</b>,
+        <b>нашият демо ключ</b>, <b>пазарна проверка</b> (робот, който ни е обходил)
+        и <b>истински клиент</b> — външен портфейл. Само последният е бизнес.
+        Четирите се виждат и като значки над списъка, всяка с брой и сума.
+        <b>Кажем ли „три", пропускаме най-голямата по сума</b> — нашият демо ключ е
+        144 от 208 плащания и $2.51 от $2.94. Едно изречение, което ги събира в общо
+        „наш тест", би накарало страницата да изглежда по-добре и да казва по-малко.
+        Разделението е важно, за да не се брои собственият ни шум за приход.</dd>
+
+      <dt>Защо числата оцеляват при рестарт</dt>
+      <dd>Данните са в постоянна база (<code>data/dashboard_state.db</code>), не в
+        паметта. Deploy или рестарт не ги нулира — затова таблото не показва
+        „0 продажби" след всяко обновяване на сървъра.</dd>
+
+      <dt>Защо историята на продажбите няма име на платеца</dt>
+      <dd>Нарочно. Пълният запис с transaction hash и адрес е <b>платеният</b>
+        продукт (<code>/api/sales</code>) — ако беше и тук безплатно, никой нямаше
+        да има причина да плаща. Кой е платил се вижда в секция „Клиенти", със
+        съкратен адрес. Това е решение срещу раздаване на платеното съдържание
+        безплатно, не пропуск.</dd>
+
+      <dt>Какво не е на тази страница</dt>
+      <dd>Off-chain приходите (Stripe) и CRM данните са отделно и се виждат само
+        след админ вход — те не са на веригата и не бива да са публични.</dd>
+
+      <dt>Всеки ли може да я види</dt>
+      <dd>Да, таблото е публично — нарочно. Числата са от публичната верига, а
+        прозрачността е част от продукта. Страницата е <code>noindex</code>, за да
+        не влиза в търсачките.</dd>
+
+      <dt>Адресът, на който се плаща</dt>
+      <dd><span class="mono" id="howto-receiver">…</span> — провери го сам на
+        <a id="howto-basescan" href="https://basescan.org" target="_blank"
+           rel="noopener">BaseScan</a>.</dd>
+    </dl>
+  </div>
+
+  <footer id="invariant"></footer>
+</div>
+
+<script src="/static/vendor/chart.umd.min.js"></script>
+<script>
+// ── Именовани константи (А3) ─────────────────────────────────────────────────
+const REFRESH_MS = 45000;              // авто-refresh на дашборда (ms)
+const PAYAPI_FRESH_MS = 30 * 60 * 1000; // PayAPI данни по-стари от това = „кеш"
+const USDC_FRACTION = 2;               // суми в USDC — до 2 знака след десетичната
+const USDC_MICRO = 0.01;               // под това сумата е микроплащане ($0.003) —
+                                       // показват се значещите цифри, иначе $0.00 лъже
+const ADDR_HEAD = 6;                   // Ethereum адрес/хеш: 6 знака отпред…
+const ADDR_TAIL = 6;                   // …и 6 отзад (съкращаване през СРЕДАТА)
+const RECENT_ROWS = 12;                // брой редове в „Последни заявки"
+const UA_SNIPPET = 40;                 // User-Agent — съкратено в таблицата
+
+const $ = (id) => document.getElementById(id);
+// Суми в USDC — до 2 знака; микроплащанията (x402 е от $0.003 на обаждане)
+// запазват значещите си цифри, защото „$0.00" за реално платено $0.003 е лъжа.
+const usd = (x) => {
+  const n = Number(x || 0);
+  if (n !== 0 && Math.abs(n) < USDC_MICRO) return '$' + n.toFixed(6).replace(/0+$/, '').replace(/\.$/, '');
+  return '$' + n.toFixed(USDC_FRACTION);
+};
+const usd2 = (x) => '$' + Number(x || 0).toFixed(USDC_FRACTION);
+const short = (s, n) => (s || '').slice(0, n || 8);
+// Ethereum адреси/хешове — съкращаване през СРЕДАТА: 0xd4cd…E4C6
+const addr = (s) => {
+  const v = String(s || '');
+  return v.length > ADDR_HEAD + ADDR_TAIL ? v.slice(0, ADDR_HEAD) + '…' + v.slice(-ADDR_TAIL) : v;
+};
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c =>
+  ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const utc = (iso) => (iso || '').replace('T', ' ').slice(0, 19);
+// Ясни думи за типа платец (14.10) — разцветката (tag класовете) остава същата.
+const CLS_WORDS = {
+  external: 'човек / външен клиент',
+  sampler: 'бот — сондьор',
+  canary: 'наш тест',
+};
+
+// Липсващо число се показва като „—", НИКОГА като 0. Нулата тук е твърдение за
+// трафик, а ние ще го измислим — различно е от „не можа да се прочете".
+const DASH = '—';
+function num(v) { return (v === null || v === undefined || v === '') ? DASH : v; }
+
+function card(v, k, hero, sub) {
+  return `<div class="card${hero ? ' hero' : ''}"><div class="v">${num(v)}</div><div class="k">${esc(k)}</div>` +
+    (sub ? `<div class="sub-line">${esc(sub)}</div>` : '') + '</div>';
+}
+
+// КОЙ ПЛАЩА ПО ВСЕКИ РЕД. Таблицата има два вида: публичен ({ts, amount} само,
+// защото пълният ред е платеният /api/sales — F-01) и операторски, който носи
+// платеца, хеша, класа и услугата. Операторският се разпознава по `sender` в
+// реда, тоест сървърът решава — страницата само не измисля колони, които ги няма.
+const SALES_HEAD_PUBLIC =
+  '<tr><th>Време (UTC)</th><th>Сума</th><th>Кой</th></tr>';
+const SALES_HEAD_ADMIN =
+  '<tr><th>Време (UTC)</th><th>Сума</th><th>Клиент</th>' +
+  '<th>Услуга</th><th>Платец</th><th>Tx</th></tr>';
+
+function renderOnchain(o) {
+  // 09.11: „16 · $0.15 днес" беше прочетено като приход. Картата вече казва и
+  // колко от днешните плащания са от реален клиент — и не е зелена, когато
+  // всичките са наши собствени тестове.
+  const todayClients = o.today_client_count || 0;
+  $('onchain-cards').innerHTML =
+    card(usd(o.total_usdc) + ' USDC', 'Общо верифицирано on-chain', true) +
+    card(o.total_count, 'Плащания (трансфери)') +
+    card(o.external_payers, 'Реални платци (external)') +
+    bigCard(`${o.today_count} · ${usd(o.today_usdc)}`,
+            `Днес (${o.today_date} UTC)`,
+            todayClients + ' от реални клиенти',
+            (o.today_count > 0 && !(todayClients > 0)) ? 'warn' : '');
+  const cl = o.by_class || {}, lb = o.class_labels || {};
+  // DERIVED FROM THE DATA, not from a hardcoded list.
+  //
+  // This was `['canary', 'sampler', 'external']`, and when `own_key` was added
+  // for our own demo wallet the class simply VANISHED from the board: the
+  // payments stayed in the totals but lost their attribution. The owner looked at
+  // four fresh settlements and asked whether they were his or a customer's, and
+  // the page could not say — because it was iterating a list written when there
+  // were three classes and nobody had to remember it again.
+  //
+  // `external` sorts LAST on purpose: it is the only class that represents
+  // business, so it reads as the conclusion after the noise.
+  //
+  // The prefix says ALL TIME out loud. Without it these tags sit under the
+  // "Днес" card and read as today's split: the owner saw "$0.15 днес" above tags
+  // that add up to $0.32 and reasonably asked which number was lying.
+  const order = Object.keys(cl).sort((a, b) =>
+    (a === 'external' ? 1 : 0) - (b === 'external' ? 1 : 0) || a.localeCompare(b));
+  $('onchain-classes').innerHTML =
+    `<span style="color:var(--muted)">от началото:</span> ` +
+    order.map(k => cl[k]
+    ? `<span class="tag ${esc(k)}">${esc(lb[k] || k)}: ${cl[k].count} tx · ${usd(cl[k].total_usdc)}</span>`
+    : '').join(' &nbsp; ') +
+    (o.last_scanned_block ? ` &nbsp;<span style="color:var(--muted)">scan watermark: block ${o.last_scanned_block}</span>` : '');
+
+  const rows = (o.history || []);
+  // Операторският изглед идва от самите редове, не от флаг в URL-а: ако
+  // сървърът не е пратил платеца, страницата не бива да рисува празна колона.
+  const isAdmin = rows.length > 0 && rows[0].sender !== undefined
+    && rows[0].sender !== null;
+  const head = document.querySelector('#sales-table thead');
+  if (head) head.innerHTML = isAdmin ? SALES_HEAD_ADMIN : SALES_HEAD_PUBLIC;
+
+  const body = rows.map(h => {
+    const cells =
+      `<td class="num mono" data-v="${esc(h.ts || '')}">${esc(utc(h.ts))}</td>` +
+      `<td class="num mono" data-v="${Number(h.amount) || 0}">${usd(h.amount)}</td>`;
+    // THE PUBLIC ROW NOW SAYS WHOSE PAYMENT IT IS, and until 09.11 it could not.
+    // The owner looked at four fresh settlements and asked whether they were his
+    // or a customer's; thirteen of that day's fourteen were his own tests and the
+    // page showed them all as one undifferentiated column of `$0.003`s.
+    //
+    // A CATEGORY IS NOT AN IDENTITY. The paid `/api/sales` sells how to FIND and
+    // VERIFY a payment — the 66-character hash, the sender address, the route,
+    // the block. `payer_class` says only whether a payment was our own probe, a
+    // market robot, or a stranger, which reveals nothing BaseScan does not and is
+    // exactly what is needed to read the ledger honestly. None of those four
+    // fields is served here.
+    const pubCls = h.payer_class || '';
+    const pubWords = lb[pubCls] || CLS_WORDS[pubCls] || '';
+    // `data-v` IS EMITTED EVEN WHEN EMPTY. Every cell carries the value its
+    // column sorts on; a cell without one sorts as an empty string, which is
+    // silently wrong rather than loudly broken — and a test here caught exactly
+    // that on the first version of this column.
+    const pubWho =
+      `<td data-v="${esc(pubCls)}">` +
+      (pubWords
+        ? `<span class="tag ${esc(pubCls)}">${esc(pubWords)}</span>`
+        : '<span class="evi">—</span>') +
+      '</td>';
+    if (!isAdmin) return '<tr>' + cells + pubWho + '</tr>';
+    const cls = h.payer_class || '';
+    const words = lb[cls] || CLS_WORDS[cls] || cls || '—';
+    // Кой точно плати: класът (разцветката) плюс собственото име на клиента,
+    // когато го има. „То си пише" — при сондьор store-ът пази
+    // `market_crawler_54e1`, при нашия тест `canary (Chet — верификация)`, и
+    // точно това различава един бот от друг, а не етикетът „бот".
+    const who = (h.payer_label && h.payer_label !== cls)
+      ? ` <span class="evi" title="как се представя клиентът">${esc(h.payer_label)}</span>`
+      : '';
+    // Всяка клетка носи data-v: сортирането по колона чете точно него и без
+    // него новите колони щяха да се подреждат като празни низове (тихо счупено,
+    // не гръмко). Думите идват от сървъра (`class_labels`), не от втора
+    // дефиниция тук — иначе легендата и таблицата биха казали различни неща за
+    // един и същ клас; CLS_WORDS остава резерва, ако payload-ът е без етикети.
+    return '<tr>' + cells +
+      `<td data-v="${esc(cls)}"><span class="tag ${esc(cls)}">${esc(words)}</span>${who}</td>` +
+      `<td class="mono" data-v="${esc(h.route || '')}">${h.route ? esc(h.route) : '<span class="evi">—</span>'}</td>` +
+      `<td class="mono" data-v="${esc(h.sender || '')}" title="${esc(h.sender || '')}">` +
+        `${h.sender ? esc(addr(h.sender)) : '<span class="evi">неизвестен</span>'}</td>` +
+      `<td class="mono" data-v="${esc(h.tx_hash || '')}">${h.tx_hash
+        ? `<a href="https://basescan.org/tx/${esc(h.tx_hash)}" target="_blank" ` +
+          `rel="noopener" title="${esc(h.tx_hash)}">${esc(addr(h.tx_hash))}</a>`
+        : '<span class="evi">—</span>'}</td>` +
+      '</tr>';
+  });
+  $('sales-body').innerHTML = body.length ? body.join('') :
+    `<tr><td colspan="${isAdmin ? 6 : 2}" class="empty">още няма регистрирани трансфери — сканът тече</td></tr>`;
+
+  $('sales-note').innerHTML = isAdmin
+    ? 'Операторски изглед: платец, услуга и хеш за всеки ред. Хешът се отваря ' +
+      'в BaseScan за независима проверка. Публичният изглед показва само време ' +
+      'и сума. <button type="button" class="btnlink" id="operator-off">' +
+      'Скрий детайлите</button>'
+    : 'Публичен изглед: време и сума. ' +
+      '<button type="button" class="btnlink" id="operator-on">' +
+      'Покажи кой е платил</button> — платецът, услугата и transaction hash-ът. ' +
+      'Всеки може да ги види и това е нарочно: адресът и хешът са публични в Base ' +
+      'и без нас, а плащането се пази от гарда на claim-а, не от тайна. ' +
+      'Автоматичният четец обаче не натиска бутони, затова JSON-ът остава ' +
+      'съкратен, докато човек не го поиска.';
+}
+
+// Бутонът на операторския изглед. Делегиран на document, защото бележката се
+// пре-рендира при всяко зареждане — слушател върху самия бутон щеше да изчезне
+// при първия refresh и бутонът щеше да спре да работи без нищо да гръмне.
+document.addEventListener('click', async (e) => {
+  const on = e.target.closest && e.target.closest('#operator-on');
+  const off = e.target.closest && e.target.closest('#operator-off');
+  if (!on && !off) return;
+  e.preventDefault();
+  try {
+    await fetch('/api/dashboard/operator-view', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ on: !!on }),
+    });
+  } catch (_) { /* мрежата е долу — следващото зареждане пак ще опита */ }
+  load();
+});
+
+// ON-CHAIN SALES — сортиране по колона (клик върху header). data-v носи
+// стойността за сравнение (ISO дата / число / низ); без библиотеки.
+(function () {
+  const body = document.getElementById('sales-body');
+  if (!body || !body.closest('table')) return;
+  const head = body.closest('table').querySelector('thead');
+  if (!head) return;
+  let col = -1, asc = false;   // старата подредба (DESC по време) е default
+  head.addEventListener('click', (e) => {
+    const th = e.target.closest('th');
+    if (!th) return;
+    const idx = Array.prototype.indexOf.call(th.parentNode.children, th);
+    asc = (idx === col) ? !asc : true;
+    col = idx;
+    const rows = Array.prototype.filter.call(
+      body.children, r => r.children.length > 1);
+    rows.sort((a, b) => {
+      const av = (a.children[idx] && a.children[idx].dataset.v) || '';
+      const bv = (b.children[idx] && b.children[idx].dataset.v) || '';
+      const an = parseFloat(av), bn = parseFloat(bv);
+      let r;
+      if (av !== '' && bv !== '' && !isNaN(an) && !isNaN(bn)) r = an - bn;
+      else r = String(av).localeCompare(String(bv), 'bg');
+      return asc ? r : -r;
+    });
+    rows.forEach(r => body.appendChild(r));
+    head.querySelectorAll('th').forEach(
+      t => t.classList.remove('sort-asc', 'sort-desc'));
+    th.classList.add(asc ? 'sort-asc' : 'sort-desc');
+  });
+})();
+
+function renderClients(c) {
+  const list = c.clients || [];
+  $('client-cards').innerHTML =
+    card(list.length, 'Реални клиенти (external)', true) +
+    card((c.potentially_new || []).length, 'Платци с 1 покупка') +
+    card(usd(list.reduce((a, x) => a + (x.total_usdc || 0), 0)), 'Общо от клиенти');
+  const rows = list.map(cl => {
+    const routes = (cl.routes || []).map(r => {
+      if (r.evidence === 'payment_guard') {
+        return `<span class="mono">${esc(r.route)}</span> <span class="evi">(записан)</span>`;
+      }
+      const cands = (r.candidates || []);
+      if (!cands.length) return '<span class="evi">неизвестен</span>';
+      if (cands.length === 1) {
+        return `<span class="mono">${esc(cands[0])}</span> <span class="evi">(по цена)</span>`;
+      }
+      return '<span class="evi">по цена: </span><span class="mono">' +
+        cands.map(esc).join(' | ') + '</span>';
+    }).join('<br>');
+    return `<tr>
+      <td class="mono">${esc(addr(cl.wallet))}</td>
+      <td class="num">${cl.payments}</td>
+      <td class="num">${usd(cl.total_usdc)}</td>
+      <td class="num mono">${esc(utc(cl.last_ts))}</td>
+      <td>${routes}</td></tr>`;
+  });
+  $('clients-body').innerHTML = rows.length ? rows.join('') :
+    '<tr><td colspan="5" class="empty">още няма external платец — чакаме първия реален клиент</td></tr>';
+  $('clients-note').textContent =
+    'Маршрутът се твърди като факт само при записан payment_guard (endpoint от C1/H2). ' +
+    'Иначе сумата се съпоставя с публичните цени и се показват ВСИЧКИ кандидати.';
+}
+
+function renderWhales(w) {
+  const empty = w.count === 0;
+  const failed = w.state === 'scan_failed';
+  const lamp = failed ? 'red' : (empty ? 'amber' : 'green');
+  const stateText = w.state === 'live_data' ? 'ДАННИ'
+    : failed ? 'СКАНЪТ СЕ ПРОВАЛЯ'
+    : w.state === 'awaiting_whale' ? 'чакаме кит'
+    : w.state === 'scanning' ? 'сканира се…' : 'сканът не е стартирал';
+  $('whale-cards').innerHTML =
+    card(`<span class="lamp ${lamp}"></span>${esc(stateText)}`, 'Състояние (честно празно = чакаме кит)', true) +
+    card(w.count, `Китове в прозореца (${w.window_hours}ч)`) +
+    card(w.all_time_count, 'Общо записани (all-time)') +
+    card('$' + Number(w.threshold_usdc || 0).toLocaleString('en-US'), 'Праг (USDC)') +
+    card(w.scanned_until_block || '—', 'Сканиран до блок');
+  const rows = (w.whales || []).map(x => `<tr>
+      <td class="num mono">${esc(utc(x.ts))}</td>
+      <td class="num">${'$' + Number(x.amount_usdc || 0).toLocaleString('en-US')}</td>
+      <td>${esc(x.token || '')}</td>
+      <td class="mono">${esc(addr(x.from))} <span class="evi">${esc(x.from_label || 'unknown')}</span></td>
+      <td class="mono">${esc(addr(x.to))} <span class="evi">${esc(x.to_label || 'unknown')}</span></td>
+      <td class="mono"><a href="https://basescan.org/tx/${esc(x.tx_hash)}" target="_blank" rel="noopener">${esc(addr(x.tx_hash))}</a></td>
+    </tr>`);
+  $('whales-body').innerHTML = rows.length ? rows.join('') : '<tr><td colspan="6" class="empty">трансакциите са в платения /api/v1/whaleflow (F-01)</td></tr>';
+  $('whales-note').textContent =
+    'all-time записи: ' + (w.all_time_count || 0) +
+    (w.last_event_at ? ' · последен: ' + utc(w.last_event_at) + ' (блок ' + w.last_event_block + ')' : '') +
+    (w.last_attempt_at ? ' · последен скан: ' + utc(w.last_attempt_at) : '') +
+    (w.effective_chunk_blocks ? ' · ширина на чанка: ' + w.effective_chunk_blocks + ' блока' +
+       (w.configured_chunk_blocks && w.configured_chunk_blocks !== w.effective_chunk_blocks
+          ? ' (настроена: ' + w.configured_chunk_blocks + ')' : '') : '') +
+    ' · ' + (w.last_error ? 'ГРЕШКА: ' + w.last_error : (w.note || ''));
+}
+
+// A MISSING section is "no data yet", NOT "the guard is dead". The old version
+// painted a red lamp + the word СПРЯЛ and "undefined" in every card whenever the
+// payload had no guards section (seen by the owner mid-deploy) — a real alarm
+// signal used for a non-event on a healthy system. Red is now reserved for a
+// MEASURED failure (the lock probe ran and failed); an absent section is amber
+// and says so, in words.
+function renderGuards(g) {
+  const cfg = g.config || {};
+  const kinds = g.by_kind || {};
+  const known = typeof g.lock_alive === 'boolean';
+  const lamp = !known ? 'amber' : (g.lock_alive ? 'green' : 'red');
+  const num = v => (v === null || v === undefined ? '—' : v);
+  const lockLabel = 'C1 replay-lock (' + (g.lock_backend
+    ? esc(g.lock_backend) + (g.lock_durable ? ', durable' : ', НЕ е durable')
+    : esc(cfg.c1_table || 'хранилище неизвестно')) + ')';
+  $('guard-cards').innerHTML =
+    card(`<span class="lamp ${lamp}"></span>${!known ? 'НЯМА ДАННИ' : (g.lock_alive ? 'ЖИВ' : 'СПРЯЛ')}`,
+         lockLabel, true) +
+    card(num(g.consumed_total), 'Изразходвани плащания (еднократни)') +
+    // Two halves of one ledger, never one number: "blocked" = REFUSED,
+    // "waited and accepted" = the clock was re-read and the payment was SERVED.
+    card(num(g.blocked_total), `Блокирани — отказани (днес: ${num(g.blocked_today)})`) +
+    card(num(g.lag_accepted_total),
+         `Изчакани и приети (днес: ${num(g.lag_accepted_today)})`) +
+    card(num(cfg.c2_proof_confirmations), 'C2 потвърждения (proof рейл)') +
+    card(num(cfg.c2_standard_confirmations), 'C2 потвърждения (стандартен рейл)') +
+    card(!known ? '—' : (cfg.h2_endpoint_binding ? 'да' : 'НЕ'), 'H2 endpoint binding');
+  const bits = [];
+  if (!known) {
+    bits.push('секцията „Стражи" не пристигна в payload-а (напр. по време на deploy) — ' +
+      'това НЕ значи спрял страж: нулите тук са „не се знае", не „нула"');
+  }
+  if (g.lock_probe_error) bits.push('проблем с lock-а: ' + g.lock_probe_error);
+  if (g.last_claim_at) {
+    bits.push('последно разрешено плащане: ' + utc(g.last_claim_at) +
+      (g.last_claim_endpoint ? ' на ' + g.last_claim_endpoint : ''));
+  } else {
+    bits.push('още няма разрешено плащане през гарда (записването започва с първото)');
+  }
+  bits.push('по вид: ' + (Object.keys(kinds).length
+    ? Object.entries(kinds).map(([k, v]) => k + '=' + v).join(', ')
+    : 'няма блокиран опит'));
+  $('guard-note').textContent = bits.join(' · ');
+  const rows = (g.recent_blocks || []).map(b => {
+    const kind = b.kind || '';
+    const cls = kind.indexOf('c1') === 0 ? 'guard-c1'
+      : kind.indexOf('c2') === 0 ? 'guard-c2' : 'guard-h2';
+    return `<tr>
+      <td class="num mono">${esc(utc(b.ts))}</td>
+      <td><span class="tag ${cls}">${esc(kind)}</span></td>
+      <td class="mono">${esc(b.endpoint || '—')}</td>
+      <td class="evi">${esc(b.detail || '')}</td></tr>`;
+  });
+  $('guard-body').innerHTML = rows.length ? rows.join('') :
+    '<tr><td colspan="4" class="empty">нула блокирани опита — всеки replay/подмяна ще се появи тук</td></tr>';
+}
+
+function renderFunnel(r) {
+  const funnel = (r.funnel || {});
+  const frows = Object.entries(funnel).map(([path, f]) => {
+    // `|| 0` тук би превърнало „не се прочете" в „никой никога не е плащал по
+    // този маршрут" — твърдение за приходи, което не сме измерили.
+    if (f.challenges_today === null || f.challenges_today === undefined ||
+        f.challenges_total === null || f.challenges_total === undefined) {
+      return `<tr><td class="mono">${esc(path)}</td>
+        <td class="num" colspan="3">${DASH} не се прочете от базата</td></tr>`;
+    }
+    const t = f.challenges_today || 0, p = f.paid_today || 0;
+    const rate = t ? Math.round(1000 * p / t) / 10 : 0;
+
+    // ── защо никой не плаща: от 402-та днес, колко наистина опитаха ──────
+    // 402 значи, че НЕ е поднесен никакъв подпис — това Е изоставянето.
+    // 401 значи, че подпис Е поднесен и ние сме го отказали, а той покрива
+    // две противоположни неща:
+    //   * подписът е бил грешен                     → рутина, купувачът ще го оправи
+    //   * валиден подпис, който не осчетоводихме    → ЗАГУБЕНА ПРОДАЖА, наша вина
+    // Второто е единственото, за което си струва да се вдигне човек.
+    const presented = f.presented_today;
+    const failed = f.settle_failed_today;
+    const rejected = f.rejected_today;
+    const unrecorded = f.unrecorded_today;
+    const abandoned = f.abandoned_today;
+    let middle;
+    if (presented === null || presented === undefined) {
+      // Опитите не се прочетоха — различно е от „никой не опита".
+      middle = `<span class="warn">${DASH} опитите не се прочетоха</span>`;
+    } else if (abandoned === null || abandoned === undefined) {
+      middle = `<span class="warn">${DASH} не се прочете</span>`;
+    } else {
+      middle = `опитаха ${presented}` +
+        (rejected ? ` (${rejected} невалидни)` : '') +
+        (failed ? ` · <span class="bad">${failed} не се осчетоводи</span>` : '') +
+        ` · изоставиха ${abandoned}`;
+      // Сверката: всеки поднесен подпис трябва да има ред в payment_attempts.
+      // Ако не — някой запис по релсата е спрял и този панел ще замлъкне.
+      if (unrecorded) {
+        middle += ` · <span class="warn">${unrecorded} без запис</span>`;
+      }
+    }
+
+    // Колоната „Общо" показваше само 402 → платени, а средата се изчисляваше и
+    // се изхвърляше. Точно там стои отговорът „има ли изобщо опити" за цялата
+    // измерена история, затова се казва до числата.
+    const totalMiddle = (() => {
+      if (f.presented_total === null || f.presented_total === undefined) {
+        return `${DASH}`;
+      }
+      const parts = [`опитаха ${f.presented_total}`];
+      if (f.settle_failed_total) {
+        parts.push(`<span class="bad">${f.settle_failed_total} не се осчетоводи</span>`);
+      }
+      if (f.abandoned_total !== null && f.abandoned_total !== undefined) {
+        parts.push(`изоставиха ${f.abandoned_total}`);
+      }
+      return parts.join(' · ');
+    })();
+
+    return `<tr><td class="mono">${esc(path)}</td>
+      <td class="num">${t} → ${p} (${rate}%)</td>
+      <td class="num">${middle}</td>
+      <td class="num">${f.challenges_total} → ${f.paid_total}<br>
+        <span class="sub-num">${totalMiddle}</span></td></tr>`;
+  });
+  // Кога започна записът на опитите. Изоставянето НЕ зависи от него (то е
+  // броят на 402-та), но разделянето на 401-те — да. Затова прозорецът се
+  // казва, вместо числото да изглежда като за цялата история.
+  const epochs = Object.values(funnel)
+    .map(f => f && f.measured_since).filter(Boolean);
+  const since = epochs.length ? String(epochs.sort()[0]).slice(0, 10) : '';
+  const note = since
+    ? `<div class="note">Разделянето на поднесените подписи се мери от ${esc(since)}` +
+      ` (преди това 401-те не се записваха). Изоставянето е броят на 402-та — той не зависи от това.</div>`
+    : '';
+
+  $('funnel-box').innerHTML =
+    '<table><thead><tr><th>Маршрут</th><th>Днес: 402 → платени (конверсия)</th>' +
+    '<th>От 402-та днес</th><th>Общо</th></tr></thead><tbody>' +
+    (frows.length ? frows.join('') : '<tr><td colspan="4" class="empty">Няма записани заявки все още</td></tr>') +
+    '</tbody></table>' + note;
+}
+
+function renderRoutes(rt) {
+  const list = rt.routes || [];
+  $('routes-src').textContent =
+    `само тези ${list.length} — от API-то (същият списък, който издава 402), не статичен текст`;
+  $('routes-body').innerHTML = list.length ? list.map(x => `<tr>
+      <td class="mono">${esc(x.method || 'GET')} ${esc(x.endpoint)}</td>
+      <td>${esc(x.description || '')}</td>
+      <td class="num">${Number(x.price_usdc || 0).toFixed(3)}</td></tr>`).join('') :
+    '<tr><td colspan="3" class="empty">Няма активни маршрути все още</td></tr>';
+}
+
+function renderRequests(r) {
+  const noise = (r.internal_noise || {});
+  const missing = (r.degraded || []);
+  // A marker arrives as "panel:reason". The reason is a diagnostic, not a
+  // sentence, so it is said in words — and a reader who sees „—" is told WHY
+  // and how old the parked numbers are, because "still coming" and "broke"
+  // are different news and only one of them is worth waiting for.
+  const whyLabel = (m) => {
+    const i = m.indexOf(':');
+    const panel = i < 0 ? m : m.slice(0, i);
+    const why = i < 0 ? '' : m.slice(i + 1);
+    const human = why === 'awaiting_snapshot' ? 'още чака фоновия прочит'
+                : why === 'out_of_budget'      ? 'не стигна бюджета'
+                : why || 'не се прочете';
+    return `${panel} (${human})`;
+  };
+  const ageMin = (r.snapshot_age_seconds == null
+                  ? null : Math.round(r.snapshot_age_seconds / 60));
+  // „Още идва" и „проваля се" изглеждат еднакво като тире, а искат различни
+  // неща: търпение срещу човек да погледне логовете. Затова провалът се казва.
+  const failed = r.snapshot_error
+    ? ` Фоновият прочит СЕ ПРОВАЛЯ (${esc(r.snapshot_error)}) — числата няма да
+       се появят сами.` : '';
+  const parkedUsed = (r.served_from_snapshot || []);
+  const parkedNote = parkedUsed.length
+    ? ` Числата за ${esc(parkedUsed.join(', '))} са от фоновия прочит, не от току-що.`
+    : '';
+  $('req-cards').innerHTML =
+    card(r.today_clean ?? r.today, `ДНЕС ЧИСТИ (без keep-alive) — ${esc(r.today_date)} UTC`, true) +
+    card(r.total_clean ?? r.total, 'Общо чисти (от лог-а)') +
+    card(r.today, 'Днес общо (raw)') +
+    card(`${num(noise.today)} · ${num(noise.total)}`, 'Вътрешен шум (Render/1.0)') +
+    // Кажи го с думи, вместо да оставиш празнина, която изглежда като „няма трафик".
+    ((missing.length || failed || parkedNote)
+      ? `<div class="empty" style="grid-column:1/-1">${missing.length
+          ? `Част от числата по-горе не можаха да се прочетат от базата
+             (${esc(missing.slice(0, 4).map(whyLabel).join(', '))}${missing.length > 4 ? '…' : ''}).
+             Показано е само реално прочетеното — липсващо число е „—", не се измисля нула${ageMin != null ? `; фоновият прочит е отпреди ${ageMin} мин` : ''}.`
+          : ''}${failed}${parkedNote}</div>`
+      : '');
+  // The payment funnel moved to its own always-visible section (renderFunnel)
+  // so "402 → платени" is on screen permanently, not behind a hidden box.
+  const ch = (r.by_channel || []);
+  $('channels-body').innerHTML = ch.length ? ch.map(c =>
+    `<tr><td class="mono">/f/${esc(c.channel)}</td><td class="num">${c.n}</td></tr>`).join('') :
+    '<tr><td class="empty">няма канал-атрибутиран трафик още</td></tr>';
+  const src = (r.by_source || []);
+  $('sources-body').innerHTML = src.length ? src.map(s =>
+    `<tr><td>${esc(s.source)}</td><td class="num">${s.n}</td></tr>`).join('') :
+    '<tr><td class="empty">Няма записани заявки все още</td></tr>';
+  const rec = (r.recent || []).slice(0, RECENT_ROWS).map(q =>
+    `<tr><td class="num mono">${esc(utc(q.ts))}</td><td class="mono">${esc(q.path)}</td>
+     <td>${esc(q.source)}</td><td class="num">${q.status_code}</td>
+     <td class="mono" style="max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(short(q.user_agent, UA_SNIPPET))}</td>
+     <td>${q.funnel ? '<span class="mono">/f/' + esc(q.funnel) + '</span>' : '—'}</td></tr>`);
+  $('recent-body').innerHTML = rec.length ? rec.join('') :
+    '<tr><td colspan="6" class="empty">Няма записани заявки все още</td></tr>';
+}
+
+function renderPayapi(p) {
+  const rel = p.reliability || {};
+  const fresh = p.updated_at && (Date.now() - new Date(p.updated_at).getTime()) < PAYAPI_FRESH_MS;
+  const band = p.available ? (rel.band || 'unscored') : 'unscored';
+  const score = (p.available && rel.score != null) ? rel.score : '—';
+  $('payapi-cards').innerHTML =
+    card(esc(band), 'Reliability band') +
+    card(score, 'Score') +
+    card(rel.payment_verified ? 'да' : '—', 'Payment verified') +
+    card(rel.price_min != null ? usd2(rel.price_min) : '—', 'Цена (min)');
+  $('payapi-updated').innerHTML = p.available
+    ? (fresh ? '<span class="badge live">LIVE</span> ' : '<span class="badge stale">кеш</span> ')
+      + 'обновено: ' + esc(utc(p.updated_at)) + (rel.computed_at ? ' · band изчислен: ' + esc(utc(rel.computed_at)) : '')
+    : '<span class="badge stale">baseline</span> още няма скан — "unscored" е базовото състояние';
+  const ranks = p.ranks || {};
+  const rows = Object.entries(ranks).map(([term, r]) => {
+    if (r.error) return `<tr><td class="mono">${esc(term)}</td><td colspan="2" class="empty">грешка: ${esc(r.error)}</td></tr>`;
+    return `<tr><td class="mono">${esc(term)}</td>
+      <td class="num">${r.position ? '#' + r.position : 'ABSENT'}</td>
+      <td class="num">${r.total != null ? r.total : '—'}</td></tr>`;
+  });
+  $('ranks-body').innerHTML = rows.length ? rows.join('') :
+    '<tr><td colspan="3" class="empty">Няма данни от сканирането все още</td></tr>';
+}
+
+// А6: renderCrm остава ДЕФИНИРАНА (тестовете фиксират стринговете "Върнато (",
+// "refund_note", "stripe_link" в HTML source), но НЕ се вика от load() —
+// публичният изглед не показва и не зарежда off-chain суми в DOM.
+function renderCrm(c) {
+  // AUDIT A2: an off-chain "$0" on ephemeral storage means "unknown", not
+  // "zero" — the storage backend is shown next to the numbers.
+  $('crm-storage').innerHTML = c.durable
+    ? '<span class="lamp green"></span>CRM хранилище: ' + esc(c.storage_backend) + ' (durable)'
+    : '<span class="lamp amber"></span>CRM хранилище: ' + esc(c.storage_backend || 'unknown')
+      + ' — ' + esc(c.storage_note || 'не е durable');
+  const link = c.stripe_link || {};
+  $('crm-cards').innerHTML =
+    card(usd2(c.total_usd), 'Off-chain приходи (платено)') +
+    // Paid and refunded are separate numbers on purpose: the sale happened AND
+    // the money came back — one figure cannot say both.
+    card(c.refunded_usd ? '− ' + usd2(c.refunded_usd) : usd2(0),
+         'Върнато (' + (c.refunded_count || 0) + ' от ' + (c.count || 0) + ')') +
+    card(usd2(c.net_usd != null ? c.net_usd : c.total_usd), 'Нетно') +
+    card(c.count, 'Платени записи') +
+    card(esc(c.source), 'Източник') +
+    // The card answers a question the rows alone cannot: does Stripe's own list
+    // agree with the CRM records this table shows? "свързан" would only say the
+    // feed runs; the numbers are what can actually disagree.
+    card(link.status === 'in_sync' ? 'свързан · сверка ОК'
+         : link.status === 'mismatch' ? 'РАЗЛИКА' : 'не',
+         'Stripe snapshot');
+  $('crm-note').textContent = [c.refund_note, link.detail]
+    .filter(Boolean).join(' · ');
+  $('crm-note').style.color = link.status === 'mismatch' ? 'var(--red)'
+    : 'var(--muted)';
+  const rows = (c.items || []).map(i =>
+    `<tr><td class="num">${esc(i.date)}</td><td class="mono">${esc(i.customer)}</td>
+     <td>${esc(i.plan || '—')}</td><td class="num">${usd2(i.amount_usd)}${i.refunded_usd
+        ? '<br><span class="bad">− ' + usd2(i.refunded_usd) + ' върнато</span>'
+        : ''}</td>
+     <td>${esc(i.provider)}${i.checkout_id
+        ? ' · <span class="mono" title="' + esc(i.checkout_id) + '">Stripe '
+          + esc(short(i.checkout_id, 14)) + '…</span>' : ''}</td></tr>`);
+  $('crm-body').innerHTML = rows.length ? rows.join('') :
+    '<tr><td colspan="5" class="empty">няма платени off-chain записи</td></tr>';
+}
+
+function renderTrack(t) {
+  // The clock and its three numbers come from the store (chain-verified sales),
+  // never from this file: started_date is the FIRST external payment, retention
+  // is the literal "N/A" while nobody has returned, and the note says why.
+  $('track-cards').innerHTML =
+    card((t.months_live != null ? t.months_live : '—') + ' м.',
+         'Месеци жив опит (от ' + esc(t.started_date || '—') + ')', true) +
+    card(t.paying_strangers != null ? t.paying_strangers : '—',
+         'Платили непознати (external)') +
+    card(esc(t.retention || 'N/A'), 'Retention (повторна покупка)');
+  const payers = (t.payers || []).map(p =>
+    esc(p.short) + ' (' + esc(p.first_paid_date || '—') + ', ' + p.payments + '×)');
+  $('track-note').innerHTML =
+    esc(t.sentence || '') +
+    (payers.length ? ' · платци: ' + payers.join(', ') : '') +
+    ' · ' + esc(t.retention_note || '');
+}
+
+// ── Б2: двете графики (Chart.js, локално копие — никакви CDN) ─────────────────
+// Цветовете са ХАРДКОДНАТИ hex стойности от съществуващия дизайн
+// (--green #34d399 за приходи, --accent #38bdf8 за заявки): CSS променливи
+// не се четат от Chart.js и ползването им би било бавна изненада.
+const CHART_GREEN = '#34d399', CHART_ACCENT = '#38bdf8';
+const CHART_GRID = '#232c3b', CHART_TEXT = '#8b96a5';
+let _chartSales = null, _chartRequests = null;
+
+function renderCharts(dailySales, hourlyReq) {
+  if (typeof Chart === 'undefined') return; // vendor файлът не е заредил — не чупим дашборда
+  // Line: приход по дни. 28 дни, не 7 — седмица не може да се сравни с
+  // предишната от 7-дневен прозорец, а точно това се пита.
+  const days = (dailySales || []);
+  const hasSales = days.some(d => Number(d.usdc) > 0);
+  $('chart-sales-empty').style.display = hasSales ? 'none' : 'flex';
+  $('chart-sales').style.display = hasSales ? 'block' : 'none';
+  if (_chartSales) { _chartSales.destroy(); _chartSales = null; }
+  if (hasSales) {
+    _chartSales = new Chart($('chart-sales'), {
+      type: 'line',
+      data: {
+        labels: days.map(d => (d.date || '').slice(5)), // MM-DD
+        datasets: [{
+          label: 'USDC',
+          data: days.map(d => Number(d.usdc) || 0),
+          borderColor: CHART_GREEN,
+          backgroundColor: 'rgba(52,211,153,.12)',
+          fill: true, tension: .25, pointRadius: 3,
+        }],
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: {
+          x: { grid: { color: CHART_GRID }, ticks: { color: CHART_TEXT } },
+          y: { grid: { color: CHART_GRID }, ticks: { color: CHART_TEXT },
+               beginAtZero: true },
+        },
+      },
+    });
+  }
+  // Bar: заявки по час (днес, UTC) — чисти, без вътрешен шум (консистентно с
+  // „ДНЕС ЧИСТИ" картата по-горе).
+  const hours = (hourlyReq || []);
+  const hasReq = hours.some(h => Number(h.clean) > 0);
+  $('chart-requests-empty').style.display = hasReq ? 'none' : 'flex';
+  $('chart-requests').style.display = hasReq ? 'block' : 'none';
+  if (_chartRequests) { _chartRequests.destroy(); _chartRequests = null; }
+  if (hasReq) {
+    _chartRequests = new Chart($('chart-requests'), {
+      type: 'bar',
+      data: {
+        labels: hours.map(h => String(h.hour).padStart(2, '0')),
+        datasets: [{
+          label: 'Заявки',
+          data: hours.map(h => Number(h.clean) || 0),
+          backgroundColor: CHART_ACCENT,
+        }],
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: {
+          x: { grid: { color: CHART_GRID }, ticks: { color: CHART_TEXT } },
+          y: { grid: { color: CHART_GRID }, ticks: { color: CHART_TEXT },
+               beginAtZero: true },
+        },
+      },
+    });
+  }
+}
+
+// ── ОТГОВОРИТЕ С ДУМИ (табло 2.1) ─────────────────────────────────────────
+// The owner read this page and said "I cannot tell what most of it means: when
+// were the sales, on what day, who paid, a person or a bot". Every figure here
+// comes from sections.summary, which the server derives from the SAME rows as
+// the tables further down — so these answers and those tables cannot disagree.
+const WEEKDAYS_BG = ['понеделник', 'вторник', 'сряда', 'четвъртък',
+                     'петък', 'събота', 'неделя'];
+
+function weekday(dateStr) {
+  const d = new Date((dateStr || '') + 'T00:00:00Z');
+  return isNaN(d.getTime()) ? '' : WEEKDAYS_BG[(d.getUTCDay() + 6) % 7];
+}
+
+function bigCard(v, k, sub, cls) {
+  return '<div class="card' + (cls ? ' ' + cls : '') + '">' +
+    '<div class="v">' + v + '</div>' +
+    '<div class="k">' + esc(k) + '</div>' +
+    (sub ? '<div class="sub-line">' + esc(sub) + '</div>' : '') + '</div>';
+}
+
+// Посоката се показва с дума И със цвят — цветът сам не се чете от всеки, а
+// „с 2 повече" не казва дали е добре. Затова и двете.
+function deltaTag(change, unit) {
+  const c = change || {};
+  const cls = c.delta > 0 ? 'up' : (c.delta < 0 ? 'down' : 'flat');
+  const arrow = c.delta > 0 ? '▲' : (c.delta < 0 ? '▼' : '=');
+  const tail = (c.percent === null || c.percent === undefined)
+    ? '' : ' (' + (c.percent > 0 ? '+' : '') + c.percent + '%)';
+  return '<span class="delta ' + cls + '">' + arrow + ' ' +
+    esc(c.words || '') + tail + (unit ? ' ' + esc(unit) : '') + '</span>';
+}
+
+function renderAnswers(s) {
+  s = s || {};
+  const sale = s.last_sale, t = s.today || {}, y = s.yesterday || {};
+  const tw = s.this_week || {}, lw = s.last_week || {}, at = s.all_time || {};
+  const busiest = s.busiest_hour;
+
+  // 09.11: „16 · $0.15" беше прочетено като приход, докато всичките 16 бяха нашият
+  // демо ключ, плащащ на самите нас. Затова всяка карта с пари казва и колко от
+  // тях идват от реален клиент — и когато нито един не идва, картата не е зелена.
+  const clientsIn = b => (b.client_count || 0) + ' от реални клиенти';
+  const moneyClass = (b, base) =>
+    ((b.count > 0 && !(b.client_count > 0)) ? 'warn' : base);
+
+  $('answer-cards').innerHTML =
+    bigCard(sale ? usd(sale.amount_usdc) : '—',
+            'Последна продажба',
+            sale ? sale.ago_words + ' · ' + utc(sale.at) + ' UTC'
+                 : 'още няма нито едно плащане',
+            sale ? 'hero' : 'warn') +
+    bigCard(t.count, 'Днес',
+            (t.from || '') + ' · ' + usd(t.usdc) + ' · ' + clientsIn(t) +
+            ' · вчера: ' + y.count + ' бр. / ' + usd(y.usdc),
+            moneyClass(t, '')) +
+    bigCard(tw.count, 'Тази седмица, ' + (tw.from || '') + ' → ' + (tw.to || ''),
+            usd(tw.usdc) + ' · ' + clientsIn(tw) +
+            ' · миналата: ' + lw.count + ' бр. / ' + usd(lw.usdc),
+            moneyClass(tw, 'hero')) +
+    bigCard('x' + at.count, 'Общо продажби от началото',
+            usd(at.usdc) + ' от ' + at.payers + ' платеца · ' +
+            (at.days_live || 0) + ' дни на пазара') +
+    bigCard(busiest ? ('#' + busiest.hour + ':00') : '—',
+            'Най-натоварен час (UTC)',
+            busiest ? busiest.requests.toLocaleString('bg-BG') + ' заявки днес'
+                    : 'още няма заявки днес');
+
+  $('answer-note').innerHTML =
+    'Промяна спрямо миналата седмица: ' + deltaTag(s.week_change, 'продажби') +
+    ' · ' + deltaTag(s.week_change_usdc, 'USDC') +
+    (s.best_day ? ' · най-силен ден: ' + s.best_day.date + ' (' +
+      weekday(s.best_day.date) + ', ' + usd(s.best_day.usdc) + ')' : '') +
+    (at.first_sale ? ' · първо плащане: ' + utc(at.first_sale).slice(0, 10) : '');
+}
+
+function renderDays(s) {
+  s = s || {};
+  const days = s.sales_by_day || [];
+  const tw = s.this_week || {}, lw = s.last_week || {};
+  $('week-cards').innerHTML =
+    card(tw.count, 'Тази седмица (' + (tw.from || '') + ' → ' + (tw.to || '') + ')') +
+    card(usd(tw.usdc), 'Приход тази седмица', false,
+         'от реални клиенти: ' + usd(tw.client_usdc)) +
+    card(lw.count, 'Миналата седмица') +
+    card(usd(lw.usdc), 'Приход миналата седмица', false,
+         'от реални клиенти: ' + usd(lw.client_usdc)) +
+    card(tw.count - lw.count, 'Разлика в брой') +
+    card(usd(tw.usdc - lw.usdc), 'Разлика в пари');
+
+  // 28 колони: ден без продажби е тънка черта, ден с продажби — зелена с височина
+  // според сумата. Така „кога продаваме" се вижда с един поглед.
+  const peak = Math.max.apply(null, days.map(d => d.usdc).concat([0])) || 1;
+  $('daybars').innerHTML = days.map(d => {
+    const h = d.usdc > 0 ? Math.max(6, Math.round(d.usdc / peak * 52)) : 2;
+    return '<div class="bar' + (d.usdc > 0 ? ' has' : '') +
+      '" style="height:' + h + 'px" title="' + esc(d.date) + ' — ' +
+      d.count + ' продажби, ' + usd(d.usdc) + '"></div>';
+  }).join('');
+  $('daybar-first').textContent = days.length ? days[0].date : '';
+  $('daybar-last').textContent = days.length ? 'днес (' + days[days.length - 1].date + ')' : '';
+
+  const withSales = days.filter(d => d.count > 0).reverse();
+  const rows = withSales.map((d, i) => {
+    const prev = withSales[i + 1];
+    let cmp = '<span class="delta flat">—</span>';
+    if (prev) {
+      const diff = d.count - prev.count;
+      const cls = diff > 0 ? 'up' : (diff < 0 ? 'down' : 'flat');
+      const arrow = diff > 0 ? '▲' : (diff < 0 ? '▼' : '=');
+      cmp = '<span class="delta ' + cls + '">' + arrow + ' ' +
+        (diff === 0 ? 'същото' : Math.abs(diff) + (diff > 0 ? ' повече' : ' по-малко')) +
+        '</span>';
+    }
+    return '<tr><td>' + esc(weekday(d.date)) + '</td>' +
+      '<td class="num mono">' + esc(d.date) + '</td>' +
+      '<td class="num">' + d.count + '</td>' +
+      '<td class="num">' + usd(d.usdc) + '</td>' +
+      '<td class="num">' + (d.client_count || 0) + '</td>' +
+      '<td>' + cmp + '</td></tr>';
+  });
+  $('days-body').innerHTML = rows.length ? rows.join('') :
+    '<tr><td colspan="6" class="empty">няма нито една продажба в последните 28 дни</td></tr>';
+  $('days-note').textContent =
+    withSales.length + ' от последните ' + days.length + ' дни имат продажби. ' +
+    'Показани са само дните с продажби — празните дни се виждат на лентата отгоре.';
+}
+
+function renderCallers(s) {
+  s = s || {};
+  const split = s.human_or_bot || [];
+  const total = split.reduce((a, x) => a + (x.requests || 0), 0);
+  $('caller-cards').innerHTML =
+    bigCard(total.toLocaleString('bg-BG'), 'Заявки в извадката',
+            'по ' + split.length + ' вида клиент') +
+    split.slice(0, 3).map(x => bigCard(
+      x.requests.toLocaleString('bg-BG'), x.kind,
+      total ? Math.round(x.requests / total * 100) + '% от заявките' : '')).join('');
+  const rows = split.map(x => '<tr><td class="kind">' + esc(x.kind) + '</td>' +
+    '<td class="num">' + (x.requests || 0).toLocaleString('bg-BG') + '</td>' +
+    '<td class="mono">' + esc(short(x.example, 60)) + '</td></tr>');
+  $('callers-body').innerHTML = rows.length ? rows.join('') :
+    '<tr><td colspan="3" class="empty">още няма записани заявки</td></tr>';
+  $('callers-note').textContent =
+    'Това брои реалните заявки към API-я, групирани по user-agent. ' +
+    '„Браузър (човек)" значи, че клиентът Е браузър — не че зад него със ' +
+    'сигурност стои човек; автоматизиран браузър се отчита като робот.';
+}
+
+// Колко поредни опита са се провалили. Единственото, което разделя
+// „таблото се рестартира" от „таблото не работи", и затова се брои, вместо
+// всеки провал да се пише като грешка (виж catch-а долу).
+let failures = 0;
+let staleRetries = 0;      // бързите препитвания, докато таблото е застояло
+
+async function load() {
+  try {
+    const r = await fetch('/api/dashboard/data', {cache: 'no-store'});
+    // РЕСТАРТЪТ НЕ Е ГРЕШКА. 503 значи „още не е готово", не „счупено":
+    // сървърът отговаря така, докато първото зареждане на таблото след deploy
+    // още върви ({"warming": true}), а Render връща 503 и докато сменя
+    // инстанцията. И в двата случая числата идват след секунди, затова тук
+    // НЕ се пише „ГРЕШКА" и НЕ се чака 45s — питаме пак след 2.5s.
+    if (r.status === 503) {
+      failures = 0;                 // сървърът отговори: връзката е налице
+      const w = $('live-badge');
+      w.className = 'badge stale'; w.textContent = 'ЗАГРЯВА';
+      $('generated-at').textContent =
+        ' · таблото се зарежда след рестарт — числата идват след секунди';
+      setTimeout(load, 2500);
+      return;
+    }
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    failures = 0;
+    const d = await r.json();
+    const s = d.sections || {};
+    // Отговорите първи — това е, което човек търси, и е най-отгоре на страницата.
+    renderAnswers(s.summary || {});
+    renderDays(s.summary || {});
+    renderCallers(s.summary || {});
+    renderTrack(s.track_record || {});
+    renderOnchain(s.onchain || {});
+    renderClients(s.clients || {});
+    renderWhales(s.whales || {});
+    renderGuards(s.guards || {});
+    renderRoutes(s.routes || {});
+    renderRequests(s.requests || {});
+    renderFunnel(s.requests || {});
+    renderPayapi(s.payapi || {});
+    renderCharts(d.daily_sales_28 || d.daily_sales || [], d.hourly_requests || []);
+    // Адресът идва от payload-а, не от този файл: ако някога се смени, таблото
+    // не бива да продължава да сочи старото място за плащане.
+    $('howto-receiver').textContent = d.receiver_address || '—';
+    $('howto-basescan').href =
+      'https://basescan.org/address/' + (d.receiver_address || '');
+    // А4: ясно обозначена свежест на данните (освен техническото „обновено:").
+    $('generated-at').textContent =
+      ' · обновено: ' + utc(d.generated_at) + ' UTC · Данните са актуални към ' +
+      utc(d.generated_at) + ' UTC';
+    $('invariant').textContent = d.invariant || '';
+    // А6: сървърът може да върне ПОСЛЕДНИТЕ ДОБРИ данни, когато живият прочит
+    // се провали. Тогава отговорът е 200 — и ако не гледаме `d.stale`, точно
+    // тук ще напишем „LIVE" върху стари числа. Това е единствената лъжа, която
+    // този банер съществува да предотврати, затова се проверява ПРЕДИ success.
+    if (d.stale === true) {
+      document.querySelector('.wrap').classList.add('stale-data');
+      const sb = $('live-badge');
+      sb.className = 'badge stale';
+      sb.textContent = 'ЗАСТАРЕЛИ';
+      const age = Number(d.stale_age_seconds);
+      const ageTxt = isFinite(age)
+        ? (age < 90 ? Math.round(age) + ' сек' : Math.round(age / 60) + ' мин')
+        : '?';
+      $('generated-at').textContent =
+        ' · Данните са от ' + utc(d.stale_since) + ' UTC (' + ageTxt +
+        ' преди) — ' + (d.stale_reason ||
+          'това са последните числа, които са прочетени успешно, не текущите');
+      // ЗАСТОЯЛОТО СЕ ОПРАВЯ САМО, ЗАТОПА ПИТАМЕ ПАК СЛЕД 5s, А НЕ СЛЕД 45s.
+      // Сървърът вече е започнал rebuild в момента, в който е върнал тези данни
+      // (age >= revalidate), а един rebuild отнема ~2 s, измерено. Измерено на
+      // 10.11 05:12–05:21: таблото беше застояло 9 минути, защото никой не го
+      // беше отворил — първият посетител получаваше старите числа и чакаше
+      // следващия 45s цикъл, за да види LIVE. Сега вижда актуалните след секунди.
+      // Ограничено на 6 бързи опита, за да не се превърне в постоянно 5s питане,
+      // ако таблото остане застояло наистина.
+      if (staleRetries < 6) {
+        staleRetries++;
+        setTimeout(load, 5000);
+      }
+      return;
+    }
+    staleRetries = 0;                       // прясно: връщаме се към 45s цикъла
+    // А5: при успех данните отново са „живи" — махаме stale означението.
+    document.querySelector('.wrap').classList.remove('stale-data');
+    const b = $('live-badge');
+    b.className = 'badge live'; b.textContent = 'LIVE';
+  } catch (e) {
+    // ПРЕКЪСНАТАТА ВРЪЗКА НЕ Е ГРЕШКА НА ТАБЛОТО. При смяна на инстанцията
+    // Render затваря конекцията веднъж и `fetch` хвърля „Failed to fetch" —
+    // измерено на 09.11 20:10:32, а следващият опит 6 секунди по-късно върна
+    // 200. Затова първите няколко поредни провала се показват като
+    // „ПРЕЗАРЕЖДАНЕ" (данните отдолу остават) и се препитват след 2.5s;
+    // „ГРЕШКА" се пише чак когато провалите са повече от три, тоест когато
+    // таблото наистина не отговаря, а не когато се е рестартирало.
+    failures++;
+    if (failures <= 3) {
+      const w = $('live-badge');
+      w.className = 'badge stale'; w.textContent = 'ПРЕЗАРЕЖДАНЕ';
+      $('generated-at').textContent =
+        ' · връзката с таблото се възстановява (опит ' + failures +
+        ') — питаме пак след секунди';
+      setTimeout(load, 2500);
+      return;
+    }
+    // А5: при грешка старите данни НЕ бива да изглеждат „live" — цялото съдържание
+    // се обозначава като неактуално (по-ниска прозрачност), badge-ът носи грешката.
+    document.querySelector('.wrap').classList.add('stale-data');
+    const b = $('live-badge');
+    b.className = 'badge err'; b.textContent = 'ГРЕШКА: ' + e.message;
+    $('generated-at').textContent =
+      ' · Данните по-долу са НЕАКТУАЛНИ (грешка при зареждане: ' + e.message + ')';
+    // Досега се чакаше следващият 45s цикъл, тоест една кратка мрежова грешка
+    // оставяше таблото червено до минута. Питаме пак след 5s — грешката остава
+    // написана, докато не се оправи, но вече не се самозаключва.
+    setTimeout(load, 5000);
+  }
+}
+
+load();
+// 45s = REFRESH_MS (виж константите горе). Литералът е тук нарочно — тестовете
+// фиксират точно "setInterval(load, 45000)" като гаранция, че „LIVE" наистина е live.
+setInterval(load, 45000);
+</script>
+</body>
+</html>

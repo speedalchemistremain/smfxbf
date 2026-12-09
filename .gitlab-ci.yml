@@ -1,0 +1,87 @@
+# 📡 Signals → https://194-242-56-10.sslip.io/m/gh
+stages:
+  - test
+
+run_tests:
+  stage: test
+  image: python:3.12-slim
+  # ── NO LONGER ON EVERY PUSH, AND THE REASON IS A MEASURED COST ───────────────────────────────
+  #
+  # Measured 09.12.2026: the namespace `kristo-group` had **99 of 400 compute minutes left (25%)**,
+  # and GitLab's own notice says that when they are gone *"no new jobs or pipelines will run in
+  # that namespace"*. **This job is where they went.** It installs `nodejs` and `git` with apt,
+  # installs `requirements-dev.txt`, and runs the whole suite — call it 8 to 13 minutes — **and with
+  # no `rules:` it ran on EVERY push. Twenty-nine commits landed in the two days before the
+  # warning.**
+  #
+  # **AND ITS STATUS CANNOT BE READ** (`AGENTS.md` §4b: the API answers 401 with the feed token we
+  # hold, and `/-/pipelines.atom` answers 403), so it was spending minutes without producing a
+  # signal anybody could act on. **And it DUPLICATES GitHub's suite:** the `nodejs` install exists so
+  # that nine tests do not skip, and GitHub's runner already has node, so the same nine run there.
+  #
+  # **So it becomes a SCHEDULED pipeline with manual and merge-request triggers.** The value of a
+  # second pipeline is that a DIFFERENT environment runs the same suite, and a scheduled run
+  # captures that value as well as a per-push run does — at a fraction of the minutes. **The
+  # push-time gate is GitHub CI, which is the one whose result can actually be read.**
+  #
+  # **AND THE CADENCE IS WEEKLY RATHER THAN NIGHTLY, BECAUSE THE ARITHMETIC SAYS SO.** **99 minutes
+  # are left**, so at 8 to 13 minutes a run there are **7 to 12 runs** in the budget, not 30: a
+  # nightly schedule would spend **three quarters or more of what remains** in one month, leaving
+  # nothing for a manual run when something needs checking. **Weekly is 4 to 5 runs — about 40 to 65
+  # minutes.** *The first version of this comment said "nightly" before anybody divided the two
+  # numbers, which is the same defect as the two figures taken from prose earlier the same day.*
+  #
+  # **THE SCHEDULE ITSELF LIVES IN THE PROJECT SETTINGS, NOT HERE, AND THAT IS A STATE TO CHECK:**
+  # `rules: schedule` permits a scheduled pipeline, it does not create one. If no weekly schedule
+  # exists under CI/CD → Schedules, this job no longer runs at all, and the second environment is
+  # silently gone rather than cheap.
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+    - if: $CI_PIPELINE_SOURCE == "web"
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+  before_script:
+    # NODE IS NOT IN python:3.12-slim, AND NINE TESTS NEED IT.
+    #
+    # Measured on the run for a558e4d: 1425 passed, 10 skipped — five of them
+    # "node is required to run the REAL page renderers", three "node is required
+    # to run the REAL JS builder", one the x402 client example. Without node those
+    # tests SKIP rather than fail, so this gate went green while being blind to a
+    # broken dashboard renderer. GitHub's runner has node, which is why the same
+    # suite skips 1 there and 10 here. (The tenth skip is Pillow, and it skips on
+    # both — the icon test only regenerates an asset, it does not serve one.)
+    - apt-get update && apt-get install -y --no-install-recommends nodejs git
+    # Debian has historically shipped this binary as `nodejs` while the tests ask
+    # for `node` — and a missing NAME looks exactly like a missing runtime: the
+    # nine tests skip and the gate stays green. So the link is made if needed, and
+    # then the result is ASSERTED. An environment that cannot run them must fail
+    # loudly rather than pass quietly; `-e` is on, so a missing node ends the job.
+    - if ! command -v node >/dev/null 2>&1; then ln -s "$(command -v nodejs)" /usr/local/bin/node; fi
+    - node --version
+    # GIT IS NOT IN python:3.12-slim EITHER, and this one is worse than node
+    # because it does not skip — it fails.
+    #
+    # Measured on 01.12.2026 by running this exact job inside python:3.12-slim:
+    # `command -v git` prints nothing. `tests/test_source_encoding.py` shells out
+    # to `git ls-files` for the tracked and the untracked-but-not-ignored sets,
+    # and `subprocess.run` raises FileNotFoundError for a missing BINARY before
+    # the `returncode != 0` branch that was written to skip a non-git tree. So a
+    # missing git is not a skip; it is four failed tests, on every commit, for a
+    # reason that has nothing to do with the commit. That is exactly the shape of
+    # the history: green to 26.11, and red on every pipeline since the guard
+    # landed on 29.11 — including the commits GitHub CI passed.
+    #
+    # The assertion is the point. If a future image drops git again, the job must
+    # say so in one line at the top rather than in four tracebacks at the bottom.
+    - git --version
+    - pip install --upgrade pip
+    # requirements-dev.txt IS `-r requirements.txt` PLUS pytest, so this one line
+    # replaces the two it replaces AND cannot drift from what CI on GitHub
+    # installs. Two separate installs of the same thing is how the two pipelines
+    # come to test different environments.
+    - pip install -r requirements-dev.txt
+  script:
+    - pytest -ra --junitxml=report.xml
+  artifacts:
+    when: always
+    reports:
+      junit: report.xml
